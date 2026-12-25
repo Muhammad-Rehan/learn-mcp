@@ -45,6 +45,7 @@ async function callTool(
 		text,
 		toolText: body.result.content[0].text,
 		structuredContent: body.result.structuredContent,
+		isError: body.result.isError,
 	};
 }
 
@@ -241,18 +242,75 @@ it("delete_note removes the note", async () => {
 	const { body: getBody } = await callTool("get_note", { note_id: noteId }, 3);
 	expect(getBody.result.isError).toBe(true);
 	expect(getBody.result.content[0].type).toBe("text");
-	expect(getBody.result.content[0].text).toBe(`No note found with ID "${noteId}".`);
+	expect(getBody.result.content[0].text).toBe(`No note found with ID "${noteId}". Use list_notes to find valid note IDs.`);
 });
 
 it("missing note ID produces an error response", async () => {
-	const { toolText, structuredContent } = await callTool(
+	const { toolText, structuredContent, isError } = await callTool(
 		"get_note",
 		{ note_id: "nonexistent-id" },
 		1
 	);
 
+	expect(isError).toBe(true);
 	expect(structuredContent).toBeUndefined();
-	expect(toolText).toBe('No note found with ID "nonexistent-id".');
+	expect(toolText).toBe(
+		'No note found with ID "nonexistent-id". Use list_notes to find valid note IDs.'
+	);
+});
+
+it("delete_note missing note returns a recoverable error", async () => {
+	const { toolText, structuredContent, isError } = await callTool(
+		"delete_note",
+		{ note_id: "does-not-exist" },
+		1
+	);
+
+	expect(isError).toBe(true);
+	expect(structuredContent).toBeUndefined();
+	expect(toolText).toBe(
+		'No note found with ID "does-not-exist". Use list_notes to find valid note IDs.'
+	);
+});
+
+it("create_note empty title returns a recoverable validation error", async () => {
+	const { toolText, structuredContent, isError } = await callTool(
+		"create_note",
+		{ title: "", content: "Some content" },
+		1
+	);
+
+	expect(isError).toBe(true);
+	expect(structuredContent).toBeUndefined();
+	expect(toolText).toContain("Input validation error");
+	expect(toolText).toContain("create_note");
+});
+
+it("create_note title over 200 characters returns a recoverable validation error", async () => {
+	const longTitle = "x".repeat(201);
+	const { toolText, structuredContent, isError } = await callTool(
+		"create_note",
+		{ title: longTitle, content: "Some content" },
+		1
+	);
+
+	expect(isError).toBe(true);
+	expect(structuredContent).toBeUndefined();
+	expect(toolText).toContain("Input validation error");
+	expect(toolText).toContain("create_note");
+});
+
+it("get_note empty note_id returns a recoverable validation error", async () => {
+	const { toolText, structuredContent, isError } = await callTool(
+		"get_note",
+		{ note_id: "" },
+		1
+	);
+
+	expect(isError).toBe(true);
+	expect(structuredContent).toBeUndefined();
+	expect(toolText).toContain("Input validation error");
+	expect(toolText).toContain("get_note");
 });
 
 it("handles 20 concurrent create_note calls without leaking request-specific state", async () => {

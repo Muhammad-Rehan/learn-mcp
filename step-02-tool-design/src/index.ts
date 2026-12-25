@@ -131,7 +131,7 @@ function createServer(): McpServer {
 			description:
 				"Read a single note by ID. Use list_notes to find valid IDs first.",
 			inputSchema: z.object({
-				note_id: z.string().describe("The ID of the note to read."),
+				note_id: z.string().min(1).describe("The ID of the note to read."),
 			}),
 			outputSchema: z.object({
 				id: z.string(),
@@ -150,7 +150,7 @@ function createServer(): McpServer {
 					content: [
 						{
 							type: "text",
-							text: `No note found with ID "${note_id}".`,
+							text: `No note found with ID "${note_id}". Use list_notes to find valid note IDs.`,
 						},
 					],
 				};
@@ -251,7 +251,7 @@ function createServer(): McpServer {
 					content: [
 						{
 							type: "text",
-							text: `No note found with ID "${note_id}".`,
+							text: `No note found with ID "${note_id}". Use list_notes to find valid note IDs.`,
 						},
 					],
 				};
